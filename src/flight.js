@@ -5,10 +5,10 @@ export const GRAVITY = 9.81;
 /**
  * Drag per metre, k = 0.5 * air density * Cd * area / mass, so the slowing down is k * speed^2.
  * nose: ball flying nose first. side: what is added when it flies sideways.
- * GAME_DRAG is what the throw was tuned and played with (Cd about 0.06 and 0.70).
- * TUNNEL_DRAG follows a wind tunnel test of balls that do not spin (Cd 0.19 and 0.77). See the README.
+ * TUNNEL_DRAG, the default, follows a wind tunnel test of balls that do not spin (Cd 0.19 and 0.77).
+ * LOW_DRAG is the low end of what has been published for a ball flying nose first (Cd about 0.06 and 0.70). Deep passes carry further. See the README.
  */
-export const GAME_DRAG = { nose: .0019, side: .022 };
+export const LOW_DRAG = { nose: .0019, side: .022 };
 export const TUNNEL_DRAG = { nose: .0065, side: .0199 };
 
 /**
@@ -31,9 +31,9 @@ export const stadiumShelter = y => .35 + .65 * clamp((y - 1) / 16, 0, 1);
 export class BallFlight {
   /**
    * @param thrown what ThrowDetector.update() returned
-   * @param {object} [options] wind: [x, z] metres a second. shelter: height => 0..1. drag: GAME_DRAG or TUNNEL_DRAG
+   * @param {object} [options] wind: [x, z] metres a second. shelter: height => 0..1. drag: TUNNEL_DRAG or LOW_DRAG
    */
-  constructor(thrown, { wind = null, shelter = stadiumShelter, drag = GAME_DRAG } = {}) {
+  constructor(thrown, { wind = null, shelter = stadiumShelter, drag = TUNNEL_DRAG } = {}) {
     Object.assign(this, spinFromHand(thrown));
     this.position = [...thrown.position]; this.velocity = [...thrown.velocity]; this.time = 0;
     this.wind = wind; this.shelter = shelter; this.drag = drag; this.side = thrown.hand === 'left' ? -1 : 1;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ThrowDetector, BallFlight, carry, NO_AIM, MEASURED_AIM, TUNNEL_DRAG, fitAim, noseAngle, weightFactor } from '../src/index.js';
+import { ThrowDetector, BallFlight, carry, NO_AIM, MEASURED_AIM, LOW_DRAG, fitAim, noseAngle, weightFactor } from '../src/index.js';
 import { swing, play } from './swing.js';
 import { fromAngles, len, rotate, between, unit } from '../src/math.js';
 
@@ -34,7 +34,7 @@ test('opening a quiet hand drops the ball', () => {
   const s = swing({ speed: .5, snap: 1 }).samples, r = play(new ThrowDetector(), s, { open: t => t > .2 }); assert.ok(r?.dropped); assert.ok(r.speed < 2);
 });
 test('a spiral flies much further than a duck', () => {
-  const a = carry(spiral(55, 38)).distance / .9144, b = carry(spiral(55, 38, 60)).distance / .9144, c = carry(spiral(55, 38), { drag: TUNNEL_DRAG }).distance / .9144; console.log(`55 mph at 38 degrees: spiral ${a.toFixed(0)} yd, duck ${b.toFixed(0)} yd, spiral with wind tunnel drag ${c.toFixed(0)} yd`); assert.ok(a > 55 && a < 70 && b < 50 && c < a && c > 45);
+  const a = carry(spiral(55, 38)).distance / .9144, b = carry(spiral(55, 38, 60)).distance / .9144, c = carry(spiral(55, 38), { drag: LOW_DRAG }).distance / .9144; console.log(`55 mph at 38 degrees: spiral ${a.toFixed(0)} yd, duck ${b.toFixed(0)} yd, spiral with low drag ${c.toFixed(0)} yd`); assert.ok(a > 47 && a < 60 && b < 45 && c > a && c < 70);
 });
 test('the ball leaves the way it was held, then points along its path', () => {
   const t = spiral(45, 25, 15), b = new BallFlight(t), axis = () => rotate(b.orientation, [0, 1, 0]), off = () => noseAngle(b.orientation, b.velocity) * DEG; b.step(1e-6); assert.ok(len(axis().map((v, i) => v - rotate(t.turn, [0, 1, 0])[i])) < .01);

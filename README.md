@@ -97,7 +97,7 @@ function frame(time, xrFrame, inputSource, space, dt) {
 | | |
 |---|---|
 | `new ThrowDetector(options)` | `hand`, `grip`, `fingerReach`, `releaseOffset`, `aim`, `ballWeight` |
-| `new BallFlight(thrown, options)` | `wind`, `shelter`, `drag` (`GAME_DRAG` or `TUNNEL_DRAG`) |
+| `new BallFlight(thrown, options)` | `wind`, `shelter`, `drag` (`TUNNEL_DRAG` or `LOW_DRAG`) |
 | `holdBall(position, quaternion, hand)` | where the ball sits in the hand, for drawing |
 | `carry(thrown, options)` | how far it will fly, without drawing it |
 | `fitAim(throws)` | a fixed aim correction for another player |
@@ -139,9 +139,9 @@ A harder throw rolls faster off the laces. Coming round the side of the ball cos
 ### 6. Flight
 ```
 acceleration = -g - k * |v - wind| * (v - wind)
-k            = 0.0019 + 0.022 * sin²(wobble now)
+k            = 0.0065 + 0.020 * sin²(wobble now)
 ```
-A ball flying sideways has about twelve times the drag of one flying nose first, so a duck dies early. The wobble fades with time if the ball left nearly straight. Past about 40 degrees it hardly fades and the pass stays a duck. The nose follows the path down, and a wobble circles at 0.6 times the spin.
+A ball flying sideways has about four times the drag of one flying nose first, so a duck dies early. Both numbers are from a wind tunnel test of real footballs. The wobble fades with time if the ball left nearly straight. Past about 40 degrees it hardly fades and the pass stays a duck. The nose follows the path down, and a wobble circles at 0.6 times the spin.
 
 ## How realistic is it?
 
@@ -165,14 +165,14 @@ The rules were tuned on these same recordings, so expect somewhat worse on a new
 |---|---|---|
 | Spin at 45 to 50 mph | about 510 to 560 rpm for a clean throw | around 600 rpm for a good spiral ([PopSci](https://www.popsci.com/science/how-to-throw-a-football-spiral/)). Two quarterbacks at a CFL combine averaged 515 and 644 ([CFL](https://www.cfl.ca/2019/04/02/quarterback-data-wilson-x-pro-footballs-combine/)) |
 | Wobble rate against spin rate | 0.6 | 38.0 / 62.8 = 0.61 ([Price, Moss and Gay 2020](https://par.nsf.gov/servlets/purl/10185146)) |
-| Drag coefficient, sideways | about 0.70 | 0.75 to 0.78 in a wind tunnel ([ICME 2011](https://me.buet.ac.bd/public/old/icme/icme2011/Proceedings/PDF/ICME%2011-FL-035.pdf)) |
-| Drag coefficient, nose first | **about 0.06** | 0.16 to 0.20 in the same paper, but reports range from 0.05 to 0.3 |
+| Drag coefficient, sideways | 0.77 | 0.75 to 0.78 in a wind tunnel ([ICME 2011](https://me.buet.ac.bd/public/old/icme/icme2011/Proceedings/PDF/ICME%2011-FL-035.pdf)) |
+| Drag coefficient, nose first | 0.19 | 0.19 to 0.20 in the same paper, which also cites 0.16 from an older test. Reports range from 0.05 to 0.3 |
 
-**The weak spot is nose first drag.** The default is what the game was tuned and played with, and it is at the low end of what has been published. On a short pass that hardly matters (3% on the recorded throws). On a deep ball it does: a perfect 55 mph spiral at 38 degrees flies 63 yards with the default and 53 with the wind tunnel numbers. If you want the wind tunnel version:
+**The least certain number is nose first drag.** The wind tunnel balls did not spin, and published values differ a lot. On a short pass that hardly matters (3% on the recorded throws). On a deep ball it does: a perfect 55 mph spiral at 38 degrees flies 53 yards with the default and 63 with the low end of the published range. If your game should reward the deep ball more:
 
 ```js
-import { TUNNEL_DRAG } from './vr-football-throw/src/index.js';
-new BallFlight(thrown, { drag: TUNNEL_DRAG });
+import { LOW_DRAG } from './vr-football-throw/src/index.js';
+new BallFlight(thrown, { drag: LOW_DRAG });
 ```
 
 **Estimates, not measurements**
