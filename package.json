@@ -1,0 +1,11 @@
+{
+  "name": "vr-football-throw",
+  "version": "1.0.0",
+  "description": "Realistic American football throwing for VR: finds the release from the controller's real motion, then flies the ball with wobble, drag and wind.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": "./src/index.js",
+  "scripts": { "test": "node --test test/throw.test.js" },
+  "keywords": ["vr", "webxr", "football", "throwing", "physics", "threejs"],
+  "license": "MIT"
+}

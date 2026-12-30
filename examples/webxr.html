@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>vr-football-throw example</title>
+<style>body{margin:0;overflow:hidden;font:300 15px system-ui;color:#fff;background:#8fb4d9}#info{position:fixed;left:16px;top:14px;text-shadow:0 1px 3px #0008;line-height:1.5}button{font:inherit;padding:6px 12px;margin:8px 6px 0 0;border:0;border-radius:6px;background:#fffd;color:#123}</style>
+<div id="info">Enter VR and squeeze the index trigger for a ball, then throw. Keep holding, the throw is found in your motion.<br>No headset? Try a made up swing:<br><button data-v="9">Soft</button><button data-v="14">Medium</button><button data-v="19">Hard</button><div id="out"></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { ThrowDetector, BallFlight, holdBall, carry } from '../src/index.js';
+import { swing } from '../test/swing.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(innerWidth, innerHeight); renderer.xr.enabled = true;
+document.body.append(renderer.domElement, VRButton.createButton(renderer));
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8fb4d9);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .05, 300); camera.position.set(2.4, 2.1, 2.6); camera.lookAt(0, 1.6, -9);
+addEventListener('resize', () => { if (renderer.xr.isPresenting) return; renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+scene.add(new THREE.HemisphereLight(0xffffff, 0x557744, 2.2)); const sun = new THREE.DirectionalLight(0xffffff, 2); sun.position.set(4, 9, 3); scene.add(sun);
+const field = new THREE.Mesh(new THREE.PlaneGeometry(50, 110), new THREE.MeshLambertMaterial({ color: 0x3f7a3a })); field.rotation.x = -Math.PI / 2; field.position.z = -45; scene.add(field);
+for (let y = 0; y <= 90; y += 5) { const l = new THREE.Mesh(new THREE.PlaneGeometry(48, y % 10 ? .06 : .12), new THREE.MeshBasicMaterial({ color: 0xffffff })); l.rotation.x = -Math.PI / 2; l.position.set(0, .01, -y * .9144); scene.add(l); }
+
+// a football: long axis on local +y, which is what the library uses. Laces show the spin
+const football = () => {
+  const L = .14, R = .086, pts = []; for (let i = 0; i <= 24; i++) { const u = i / 12 - 1; pts.push(new THREE.Vector2(R * Math.pow(1 - u * u, .72), u * L)); }
+  const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 28), new THREE.MeshStandardMaterial({ color: 0x7a3f1d, roughness: .7 })));
+  const lace = new THREE.Mesh(new THREE.BoxGeometry(.012, .1, .006), new THREE.MeshBasicMaterial({ color: 0xffffff })); lace.position.z = R; g.add(lace); return g;
+};
+const out = document.getElementById('out'), flying = [];
+function launch(thrown, age) {
+  const flight = new BallFlight(thrown); flight.step(Math.max(0, age));               // catch up: the throw is found a few hundredths of a second after it happened
+  const mesh = football(); scene.add(mesh); flying.push({ flight, mesh });
+  const w = flight.wobble * 57.3, d = carry(thrown); window.lastThrow = { mph: thrown.speed * 2.237, up: thrown.pitch * 57.3, rpm: flight.spin * 9.55, wobble: w, yards: d.distance / .9144 };
+  out.textContent = `${lastThrow.mph.toFixed(0)} mph, ${lastThrow.up.toFixed(0)}° up, ${lastThrow.rpm.toFixed(0)} rpm, wobble ${w.toFixed(0)}°, ${lastThrow.yards.toFixed(0)} yards`;
+}
+
+// VR: one detector for each hand
+const hands = {};
+function vr(time, frame) {
+  const space = renderer.xr.getReferenceSpace(), view = frame.getViewerPose(space); if (!view) return;
+  const m = view.transform.matrix, facing = [-m[8], -m[10]], eye = view.transform.position.y;
+  for (const src of frame.session.inputSources) {
+    if (!src.gripSpace || src.handedness === 'none') continue;
+    const pose = frame.getPose(src.gripSpace, space); if (!pose) continue;
+    const h = hands[src.handedness] ??= { detector: new ThrowDetector({ hand: src.handedness }), ball: null, was: false };
+    const { position: p, orientation: o } = pose.transform, P = [p.x, p.y, p.z], Q = [o.x, o.y, o.z, o.w], t = time / 1000, held = (src.gamepad?.buttons[0]?.value ?? 0) > .3;
+    if (held && !h.was && !h.ball) { h.ball = football(); scene.add(h.ball); h.detector.clear(); }
+    h.was = held; if (!h.ball) continue;
+    h.detector.push(t, P, Q); const thrown = h.detector.update(facing, eye, !held);
+    if (thrown) { scene.remove(h.ball); h.ball = null; launch(thrown, t - thrown.time); src.gamepad?.hapticActuators?.[0]?.pulse?.(.8, 45); }
+    else { const at = holdBall(P, Q, src.handedness); h.ball.position.set(...at.ball); h.ball.quaternion.set(...at.turn); }
+  }
+}
+// no headset: play a made up swing in real time
+let demo = null; for (const b of document.querySelectorAll('button[data-v]')) b.onclick = () => { if (demo) scene.remove(demo.ball); demo = { s: swing({ speed: +b.dataset.v, angle: 14 }).samples, i: 0, t0: null, d: new ThrowDetector(), ball: football() }; scene.add(demo.ball); };
+function fake(now) {
+  if (!demo) return; demo.t0 ??= now; const t = now - demo.t0; let last = null; while (demo.i < demo.s.length && demo.s[demo.i].t <= t) { last = demo.s[demo.i++]; demo.d.push(last.t, last.position, last.quaternion); }
+  const r = demo.d.update([0, -1], 1.7); if (r) { scene.remove(demo.ball); demo = null; launch(r, t - r.time); return; }
+  if (last) { const at = holdBall(last.position, last.quaternion); demo.ball.position.set(...at.ball); demo.ball.quaternion.set(...at.turn); }
+  if (demo.i >= demo.s.length) { scene.remove(demo.ball); demo = null; out.textContent = 'That one stayed in the hand.'; }
+}
+let before = 0;
+renderer.setAnimationLoop((time, frame) => {
+  const now = time / 1000, dt = Math.min(.05, now - before); before = now; if (frame && renderer.xr.isPresenting) vr(time, frame); else fake(now);
+  for (const b of flying) { if (b.flight.position[1] > .09) b.flight.step(dt); b.mesh.position.set(...b.flight.position); b.mesh.quaternion.set(...b.flight.orientation); }
+  while (flying.length > 12) scene.remove(flying.shift().mesh);
+  renderer.render(scene, camera);
+});
+</script></html>
