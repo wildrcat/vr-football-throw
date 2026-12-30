@@ -47,3 +47,8 @@ test('aim can be fitted for somebody else', () => {
   const a = fitAim([4, 6, 5, 7, 5, 30].map(d => ({ yaw: d / DEG, wantedYaw: 0 }))); assert.ok(Math.abs(a.yaw * DEG - 5.5) < .01); assert.ok(MEASURED_AIM.yaw > 0); assert.ok(Math.abs(weightFactor(20) - .897) < 1e-9);
   const s = swing({ speed: 14 }).samples, q = play(new ThrowDetector({ aim: NO_AIM }), s), z = play(new ThrowDetector({ aim: a }), s); assert.ok(Math.abs((q.yaw - z.yaw) * DEG - 5.5) < .1);
 });
+test('the ball leaves before the hand comes over, and a lob stays a lob', () => {
+  const at = (angle, options = {}) => play(new ThrowDetector({ aim: NO_AIM, ...options }), swing({ speed: 13, angle }).samples).pitch * DEG;
+  assert.ok(at(10) > at(10, { releaseOffset: -.008 }), 'earlier is higher');
+  assert.ok(at(40) > 35, `lob ${at(40)}`); assert.ok(at(40) - at(10) > 25, `${at(40)} ${at(10)}`);
+});

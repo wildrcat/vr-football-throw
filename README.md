@@ -113,7 +113,9 @@ A football does not leave from the palm. It rolls off the fingers, further out f
 The velocity at any time is the slope of a parabola fitted (least squares) through all samples within 20 ms on both sides. One shaky sample cannot decide a throw, and the top of a hard one is hardly flattened. The direction uses a wider window of 36 ms, because direction is more sensitive to noise.
 
 ### 3. The moment it leaves
-Fingers can push a ball but not pull it. So the ball goes when the hand stops gaining speed forward. The code looks for the fastest forward moment of the last 0.13 s and releases 8 ms before it. That offset gave the most level throws on the recordings.
+Fingers can push a ball but not pull it. So the ball goes when the hand stops gaining speed forward. The code looks for the fastest forward moment of the last 0.13 s and releases 15 ms before it. The hand turns down by about a degree every millisecond at that point, so this number decides high or low. It was 8 ms in 1.1. On 21 recorded throws at a target 5 to 9 m away, 8 ms put the ball about 10 degrees low and 6 to the left every time, 15 ms put it close to the target with the same small scatter.
+
+A lob goes up more than out, and its fastest forward moment comes too late, when the hand is already coming over. So a steep throw leaves at the fastest moment along its own direction instead. Between 15 and 28 degrees one rule goes over into the other. In 442 recorded swings, throws above 30 degrees went from 7 to 46.
 
 It then rejects everything that is fast but is not a throw:
 - lifting the ball (mostly upward motion)

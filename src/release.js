@@ -12,8 +12,8 @@ export const DEFAULTS = {
   grip: QUEST2_GRIP,
   /** metres from the middle of the held ball out to the fingertips, where the ball really leaves */
   fingerReach: .08,
-  /** the ball leaves this long after the fastest forward moment, seconds */
-  releaseOffset: -.008,
+  /** the ball leaves this long after the fastest forward moment, seconds. The hand turns down by about a degree every millisecond there, so this decides high or low */
+  releaseOffset: -.015,
   /** set to NO_AIM for the raw direction, or calibrate your own with fitAim() */
   aim: MEASURED_AIM,
   /** 0: the ball is as fast as the hand. 1: full speed loss for a real 411 g ball instead of a 147 g controller */
@@ -121,13 +121,36 @@ export class ThrowDetector {
       const p = this.velocity(tp, .02, 'palm'), n = this.velocity(tp + .04, .02, 'palm');
       if (!p || !n || dot(p, n) < .35 * dot(p, p)) return no();
     }
-    const r = this.#leave(tp + this.options.releaseOffset);
-    return r.nose > (r.speed < 11 ? 1.13 : 1.257) || r.speed > 30 ? no() : r; // a ball lying across its path is still being cocked back
+    const steep = this.#steep(tp), r = this.#leave(steep + this.options.releaseOffset, false, tp);
+    // the windup test looks 8 ms before the fastest forward moment, where it was measured
+    const lie = noseAngle(this.pose(tp - .008).turn, this.velocity(tp - .008, .036) || r.velocity);
+    return lie > (r.speed < 11 ? 1.13 : 1.257) || r.speed > 30 ? no() : r; // a ball lying across its path is still being cocked back
   }
 
-  #leave(t, dropped = false) {
+  /**
+   * A lob goes up more than out, so its fastest forward moment comes too late: the hand is already coming over.
+   * For a steep throw the moment that counts is the fastest one along the ball's own way. Between 15 and 28 degrees one rule goes over into the other.
+   */
+  #steep(tp) {
+    const offset = this.options.releaseOffset, v = this.velocity(tp + offset, .036); if (!v) return tp;
+    const k = smooth(.26, .49, Math.atan2(v[1], Math.hypot(v[0], v[2]))); if (k <= 0) return tp;
+    let t = tp;
+    for (let i = 0; i < 6; i++) {
+      const way = this.velocity(t + offset, .036); if (!way) break;
+      let best = -Infinity, next = t;
+      for (let u = tp - .05; u <= tp + .0001; u += .001) { const w = this.velocity(u); if (w && dot(w, way) > best) { best = dot(w, way); next = u; } }
+      if (Math.abs(next - t) < .0015) break;
+      t = (next + t) / 2;
+    }
+    return tp + (t - tp) * k;
+  }
+
+  /** fastest: the fastest forward moment, for a throw */
+  #leave(t, dropped = false, fastest = t) {
     const o = this.options; let speed = 0;
-    for (let u = t - .008; u <= t + .0081; u += .002) { const v = this.velocity(u); if (v) speed = Math.max(speed, len(v)); }
+    for (let u = t - .008; u <= Math.max(t + .008, Math.min(fastest, t - o.releaseOffset)) + .0001; u += .002) { const v = this.velocity(u); if (v) speed = Math.max(speed, len(v)); }
+    // a jump in the tracking just before is not the arm
+    if (!dropped) { const v = this.velocity(fastest); if (v) speed = Math.min(speed, 1.2 * len(v)); }
     const d = toAngles(this.velocity(t, .036) || this.velocity(t, .05) || [0, 0, 0]), a = o.aim, side = o.hand === 'left' ? -1 : 1;
     if (dropped) speed = Math.min(speed, d.speed);
     const yaw = dropped ? d.yaw : d.yaw - side * clamp(a.yaw + a.perSpeed * (speed - a.atSpeed), a.min, a.max), pitch = dropped ? d.pitch : d.pitch - a.pitch;
